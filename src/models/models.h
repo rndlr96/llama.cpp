@@ -7,6 +7,7 @@
 // note: almost all graphs require at least sqrtf, so include cmath globally
 #include <cmath>
 #include <map>
+#include <mutex>
 
 class llama_memory_hybrid_idx_context;
 
@@ -171,6 +172,7 @@ struct llm_build_rwkv7_base : public llm_graph_context {
 
 struct llama_model_dory2 : public llama_model_base {
     llama_model_dory2(const llama_model_params & params) : llama_model_base(params) {}
+    ~llama_model_dory2() override;
 
     struct linear {
         ggml_tensor * weight = nullptr;
@@ -182,6 +184,22 @@ struct llama_model_dory2 : public llama_model_base {
         ggml_tensor * adapter_up = nullptr;
         ggml_tensor * adapter_down = nullptr;
     };
+
+    struct cond_cache_t {
+        std::once_flag once;
+        ggml_context * ctx = nullptr;
+        ggml_backend_buffer_t buf = nullptr;
+        std::vector<ggml_tensor *> entry_scale;
+        std::vector<ggml_tensor *> entry_beta;
+        std::vector<ggml_tensor *> input_mix;
+        std::vector<ggml_tensor *> exit_gate;
+        std::vector<ggml_tensor *> layer_scale;
+        std::vector<ggml_tensor *> layer_beta;
+        std::vector<ggml_tensor *> layer_gate;
+        std::vector<ggml_tensor *> layer_adapter_gate;
+    };
+    mutable cond_cache_t cond_cache;
+    void ensure_cond_cache() const;
 
     uint32_t n_input = 0, n_recurrent = 0, n_output = 0, n_loops = 0;
     uint32_t n_cond = 0, max_loops = 0, adapter_rank = 0;
@@ -205,7 +223,8 @@ struct llama_model_dory2 : public llama_model_base {
     struct graph : public llm_build_delta_net_base {
         const llama_model_dory2 & model;
 
-        graph(const llama_model_dory2 & model, const llm_graph_params & params);
+        bool use_cache = false;
+        graph(const llama_model_dory2 & model, const llm_graph_params & params, bool use_cache);
         ggml_tensor * build_linear(const linear & layer, ggml_tensor * cur);
         ggml_tensor * build_condition(float progress, float budget);
         ggml_tensor * build_layer(llm_graph_input_mem_hybrid * inp, ggml_tensor * cur, ggml_tensor * condition, int il);
