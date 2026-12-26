@@ -197,8 +197,14 @@ struct llama_model_dory2 : public llama_model_base {
         std::vector<ggml_tensor *> layer_beta;
         std::vector<ggml_tensor *> layer_gate;
         std::vector<ggml_tensor *> layer_adapter_gate;
+        ggml_tensor * exit_gate_1l = nullptr;
+        std::vector<ggml_tensor *> layer_scale_1l;
+        std::vector<ggml_tensor *> layer_beta_1l;
+        std::vector<ggml_tensor *> layer_gate_1l;
+        std::vector<ggml_tensor *> layer_adapter_gate_1l;
     };
     mutable cond_cache_t cond_cache;
+    mutable bool use_draft_1loop = false;
     void ensure_cond_cache() const;
 
     uint32_t n_input = 0, n_recurrent = 0, n_output = 0, n_loops = 0;
@@ -224,7 +230,8 @@ struct llama_model_dory2 : public llama_model_base {
         const llama_model_dory2 & model;
 
         bool use_cache = false;
-        graph(const llama_model_dory2 & model, const llm_graph_params & params, bool use_cache);
+        bool use_1l_cache = false;
+        graph(const llama_model_dory2 & model, const llm_graph_params & params, bool use_cache, bool use_1l_cache);
         ggml_tensor * build_linear(const linear & layer, ggml_tensor * cur);
         ggml_tensor * build_condition(float progress, float budget);
         ggml_tensor * build_layer(llm_graph_input_mem_hybrid * inp, ggml_tensor * cur, ggml_tensor * condition, int il);
